@@ -1,5 +1,7 @@
 # json-format
 
+[Live demo](https://hinikaa.github.io/json-format/)
+
 Offline JSON validator/formatter with a collapsible tree view.
 
 ## Overview
