@@ -1,143 +1,2004 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>json-format</title>
+<title>json-format — Offline JSON Formatter, Path Query & Tree Inspector</title>
 <style>
   :root {
-    color-scheme: light dark;
-    --bg: #ffffff; --fg: #1a1a1a; --muted: #666; --border: #d8d8d8; --panel: #f6f6f7;
-    --key: #8250df; --string: #0a7d3f; --number: #b35900; --literal: #0969da;
-    --bad-border: #c62828; --bad-bg: #fdecec;
-    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    --radius: 10px;
+    --radius-sm: 7px;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #14161a; --fg: #e7e7e7; --muted: #9a9a9a; --border: #2d3036; --panel: #1c1f24;
-      --key: #d2a8ff; --string: #7ee2a8; --number: #ffb757; --literal: #79c0ff;
-      --bad-border: #d05050; --bad-bg: #3a1616;
-    }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f111a;
+    --bg-elevated: #161926;
+    --panel: #1a1e2e;
+    --panel-alt: #131622;
+    --border: #272d44;
+    --border-strong: #363f5e;
+    --fg: #c8d0f0;
+    --fg-bright: #e6ecff;
+    --muted: #7882a6;
+    --accent: #7aa2f7;
+    --accent-hover: #8fb1ff;
+    --accent-soft: rgba(122, 162, 247, 0.14);
+    --accent-fg: #0b1020;
+    --key: #bb9af7;
+    --string: #9ece6a;
+    --number: #ff9e64;
+    --bool: #7dcfff;
+    --null: #6e789c;
+    --ok: #9ece6a;
+    --ok-soft: rgba(158, 206, 106, 0.13);
+    --err: #f7768e;
+    --err-soft: rgba(247, 118, 142, 0.13);
+    --warn: #e0af68;
+    --badge-obj: rgba(122, 162, 247, 0.16);
+    --badge-arr: rgba(187, 154, 247, 0.16);
+    --badge-str: rgba(158, 206, 106, 0.16);
+    --badge-num: rgba(255, 158, 100, 0.16);
+    --badge-bool: rgba(125, 207, 255, 0.16);
+    --badge-null: rgba(110, 120, 156, 0.20);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
   }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f4f6fb;
+    --bg-elevated: #ffffff;
+    --panel: #ffffff;
+    --panel-alt: #f0f3fa;
+    --border: #dce2f0;
+    --border-strong: #c2cbe0;
+    --fg: #24293d;
+    --fg-bright: #111524;
+    --muted: #646f8f;
+    --accent: #3d6de6;
+    --accent-hover: #2d5bd1;
+    --accent-soft: rgba(61, 109, 230, 0.11);
+    --accent-fg: #ffffff;
+    --key: #7c3aed;
+    --string: #157f3d;
+    --number: #c2590a;
+    --bool: #0369a1;
+    --null: #6b7280;
+    --ok: #15803d;
+    --ok-soft: rgba(21, 128, 61, 0.10);
+    --err: #dc2626;
+    --err-soft: rgba(220, 38, 38, 0.09);
+    --warn: #b45309;
+    --badge-obj: rgba(61, 109, 230, 0.12);
+    --badge-arr: rgba(124, 58, 237, 0.12);
+    --badge-str: rgba(21, 127, 61, 0.12);
+    --badge-num: rgba(194, 89, 10, 0.12);
+    --badge-bool: rgba(3, 105, 161, 0.12);
+    --badge-null: rgba(107, 114, 128, 0.14);
+    --shadow: 0 10px 26px rgba(17, 21, 36, 0.10);
+  }
+
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 2rem 1.25rem 4rem; background: var(--bg); color: var(--fg);
-    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.45 var(--sans);
+    -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 900px; margin: 0 auto; }
-  h1 { font-size: 1.25rem; font-weight: 600; margin: 0 0 .25rem; }
-  p.lede { color: var(--muted); margin: 0 0 1.5rem; }
-  textarea {
-    width: 100%; min-height: 10rem; background: var(--panel); color: var(--fg);
-    border: 1px solid var(--border); border-radius: 6px; font-family: var(--mono);
-    font-size: 13px; padding: .7rem; resize: vertical;
+
+  .app {
+    max-width: 1440px;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 16px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
-  .toolbar { margin: .75rem 0; display: flex; gap: .5rem; align-items: center; }
-  button {
-    font: inherit; font-size: .85rem; padding: .4rem .8rem; border-radius: 6px;
-    border: 1px solid var(--border); background: var(--panel); color: var(--fg); cursor: pointer;
+
+  /* Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  .error { border-color: var(--bad-border) !important; }
-  .error-msg { color: var(--bad-border); font-size: .85rem; margin: .5rem 0; }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(122, 162, 247, 0.35);
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 1.18rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--fg-bright);
+  }
+
+  .brand-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Controls & Buttons */
+  button, select, input {
+    font: inherit;
+    color: var(--fg);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.08s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    border-color: var(--border-strong);
+    background: var(--panel);
+  }
+
+  .btn:active { transform: translateY(1px); }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 600;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .btn-ghost:hover {
+    color: var(--fg-bright);
+    background: var(--accent-soft);
+    border-color: transparent;
+  }
+
+  .select {
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .select:focus { border-color: var(--accent); }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .divider {
+    width: 1px;
+    height: 22px;
+    background: var(--border);
+    margin: 0 2px;
+  }
+
+  .query-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 300px;
+    max-width: 460px;
+  }
+
+  .query-icon {
+    position: absolute;
+    left: 10px;
+    color: var(--muted);
+    pointer-events: none;
+    display: flex;
+  }
+
+  .query-input {
+    width: 100%;
+    padding: 6px 84px 6px 32px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--fg-bright);
+    outline: none;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+
+  .query-input::placeholder { color: var(--muted); }
+
+  .query-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .query-status {
+    position: absolute;
+    right: 26px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    pointer-events: none;
+  }
+
+  .query-status.hit { color: var(--ok); background: var(--ok-soft); }
+  .query-status.miss { color: var(--err); background: var(--err-soft); }
+
+  .query-clear {
+    position: absolute;
+    right: 6px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 2px 5px;
+    font-size: 14px;
+    line-height: 1;
+    display: none;
+  }
+  .query-clear.visible { display: block; }
+  .query-clear:hover { color: var(--fg-bright); }
+
+  /* Stats Bar */
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 7px 12px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  .status-pill.valid {
+    color: var(--ok);
+    background: var(--ok-soft);
+  }
+
+  .status-pill.invalid {
+    color: var(--err);
+    background: var(--err-soft);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .stat-items {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+  }
+
+  .stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    color: var(--muted);
+  }
+
+  .stat strong {
+    color: var(--fg-bright);
+    font-weight: 600;
+  }
+
+  .stat.savings strong { color: var(--ok); }
+
+  /* Workspace Grid */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 14px;
+    flex: 1;
+    min-height: 540px;
+  }
+
+  @media (max-width: 920px) {
+    .workspace {
+      grid-template-columns: 1fr;
+      min-height: auto;
+    }
+    .pane { min-height: 360px; }
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .pane.has-error { border-color: var(--err); }
+
+  .pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    min-height: 38px;
+  }
+
+  .pane-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .pane-meta {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+  }
+
+  .pane-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* Editor with synced line numbers */
+  .editor-wrap {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    background: var(--panel-alt);
+  }
+
+  .gutter {
+    margin: 0;
+    padding: 12px 10px 12px 12px;
+    min-width: 44px;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--muted);
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    user-select: none;
+    overflow: hidden;
+  }
+
+  .gutter .err-line {
+    color: var(--err);
+    font-weight: 700;
+    background: var(--err-soft);
+    display: block;
+    margin: 0 -10px 0 -12px;
+    padding: 0 10px 0 12px;
+  }
+
+  #input {
+    flex: 1;
+    width: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    margin: 0;
+    padding: 12px 14px;
+    background: transparent;
+    color: var(--fg-bright);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    tab-size: 2;
+    white-space: pre;
+    overflow: auto;
+  }
+
+  /* Error Diagnostic Panel */
+  .error-box {
+    display: none;
+    padding: 10px 14px;
+    background: var(--err-soft);
+    border-top: 1px solid rgba(247, 118, 142, 0.35);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .error-box.visible { display: block; }
+
+  .error-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--err);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .error-jump {
+    background: transparent;
+    border: 1px solid rgba(247, 118, 142, 0.45);
+    color: var(--err);
+    border-radius: 5px;
+    padding: 2px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .error-jump:hover { background: rgba(247, 118, 142, 0.16); }
+
+  .error-snippet {
+    margin: 0;
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    overflow-x: auto;
+    line-height: 1.45;
+  }
+
+  /* Tree View */
+  .path-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    background: var(--panel-alt);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .path-current {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent);
+  }
+
   #tree {
-    border: 1px solid var(--border); border-radius: 6px; padding: .9rem;
-    font-family: var(--mono); font-size: 13px; overflow-x: auto;
+    flex: 1;
+    padding: 12px 14px;
+    overflow: auto;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
   }
-  #tree details { margin-left: 1rem; }
-  #tree summary { cursor: pointer; }
-  #tree summary::marker { color: var(--muted); }
-  .key { color: var(--key); }
-  .string { color: var(--string); }
-  .number { color: var(--number); }
-  .literal { color: var(--literal); }
-  .row { margin-left: 1rem; }
+
+  .tree-node {
+    margin-left: 16px;
+  }
+
+  .tree-root > .tree-node,
+  .tree-root > .tree-leaf {
+    margin-left: 0;
+  }
+
+  details.tree-group {
+    margin-left: 16px;
+  }
+
+  .tree-root > details.tree-group {
+    margin-left: 0;
+  }
+
+  details.tree-group > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 5px;
+    border-radius: 5px;
+    user-select: none;
+  }
+
+  details.tree-group > summary::-webkit-details-marker { display: none; }
+
+  details.tree-group > summary::before {
+    content: "▸";
+    display: inline-block;
+    width: 12px;
+    color: var(--muted);
+    transition: transform 0.12s ease;
+    font-size: 11px;
+  }
+
+  details.tree-group[open] > summary::before {
+    transform: rotate(90deg);
+  }
+
+  details.tree-group > summary:hover,
+  .tree-leaf:hover {
+    background: var(--accent-soft);
+  }
+
+  .tree-leaf {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-left: 16px;
+    padding: 2px 5px 2px 19px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .t-key {
+    color: var(--key);
+    cursor: pointer;
+  }
+  .t-key:hover { text-decoration: underline; }
+
+  .t-colon { color: var(--muted); margin-left: -5px; }
+  .t-count { color: var(--muted); font-size: 11.5px; }
+
+  .t-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 1px 5px;
+    border-radius: 4px;
+    line-height: 1.3;
+    flex-shrink: 0;
+    align-self: center;
+  }
+
+  .b-obj { color: var(--accent); background: var(--badge-obj); }
+  .b-arr { color: var(--key); background: var(--badge-arr); }
+  .b-str { color: var(--string); background: var(--badge-str); }
+  .b-num { color: var(--number); background: var(--badge-num); }
+  .b-bool { color: var(--bool); background: var(--badge-bool); }
+  .b-null { color: var(--null); background: var(--badge-null); }
+
+  .v-str { color: var(--string); word-break: break-word; }
+  .v-num { color: var(--number); }
+  .v-bool { color: var(--bool); font-weight: 600; }
+  .v-null { color: var(--null); font-style: italic; }
+
+  .empty-state {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-family: var(--sans);
+  }
+
+  /* Drag and Drop Overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 17, 26, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    place-items: center;
+    z-index: 50;
+  }
+
+  .drop-overlay.active { display: grid; }
+
+  .drop-card {
+    padding: 34px 48px;
+    border-radius: 14px;
+    border: 2px dashed var(--accent);
+    background: var(--bg-elevated);
+    color: var(--fg-bright);
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+
+  .drop-card strong {
+    display: block;
+    font-size: 1.1rem;
+    margin-bottom: 6px;
+    color: var(--accent);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    padding: 10px 15px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    border: 1px solid var(--accent);
+    color: var(--fg-bright);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    z-index: 60;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>json-format</h1>
-  <p class="lede">Offline JSON validator with a collapsible tree view. Runs entirely in this page.</p>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 4H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2"/>
+          <path d="M16 4h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2"/>
+          <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="brand-title">
+        <h1>json-format</h1>
+        <span class="brand-pill">offline · zero deps</span>
+      </div>
+    </div>
 
-  <textarea id="input" spellcheck="false">{
-  "name": "hina",
-  "active": true,
-  "score": 98.5,
-  "tags": ["luau", "python", "cpp"],
-  "meta": { "created": "2026-01-01", "notes": null }
-}</textarea>
+    <div class="top-actions">
+      <input id="file-input" class="sr-only" type="file" accept=".json,application/json,.txt">
+      <button id="btn-upload" class="btn" type="button" title="Open a local .json file (or drag and drop anywhere)">Open File</button>
+      <button id="btn-sample" class="btn" type="button" title="Load rich sample JSON">Sample</button>
+      <button id="btn-clear" class="btn" type="button" title="Clear editor">Clear</button>
+      <button id="btn-theme" class="btn" type="button" title="Toggle dark/light theme">Light Mode</button>
+    </div>
+  </header>
 
-  <div class="toolbar">
-    <button id="format">format</button>
-    <button id="minify">minify</button>
+  <section class="toolbar" aria-label="Formatting and query controls">
+    <div class="toolbar-group">
+      <label for="indent-select" class="sr-only">Indentation</label>
+      <select id="indent-select" class="select" title="Indentation style">
+        <option value="2" selected>2 spaces</option>
+        <option value="4">4 spaces</option>
+        <option value="tab">Tab (\t)</option>
+      </select>
+      <button id="btn-format" class="btn btn-primary" type="button" title="Format JSON (Ctrl+Enter)">Format</button>
+      <button id="btn-minify" class="btn" type="button" title="Minify JSON">Minify</button>
+      <button id="btn-sort" class="btn" type="button" title="Sort all object keys alphabetically (recursive)">Sort Keys A–Z</button>
+      <div class="divider" aria-hidden="true"></div>
+      <button id="btn-copy" class="btn" type="button" title="Copy current JSON to clipboard">Copy JSON</button>
+    </div>
+
+    <div class="query-wrap">
+      <span class="query-icon" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+      </span>
+      <input id="query-input" class="query-input" type="text" spellcheck="false" autocomplete="off"
+        placeholder="Path filter: $.user.roles[0] or user.name"
+        aria-label="JSONPath filter">
+      <span id="query-status" class="query-status" aria-live="polite"></span>
+      <button id="query-clear" class="query-clear" type="button" title="Clear path filter" aria-label="Clear path filter">&times;</button>
+    </div>
+  </section>
+
+  <section class="stats-bar" aria-label="Document diagnostics and statistics">
+    <div id="status-pill" class="status-pill valid">
+      <span class="status-dot"></span>
+      <span id="status-text">Valid JSON</span>
+    </div>
+    <div class="stat-items">
+      <span class="stat">Raw <strong id="stat-raw">0 B</strong></span>
+      <span class="stat">Minified <strong id="stat-min">0 B</strong></span>
+      <span class="stat savings">Savings <strong id="stat-savings">0%</strong></span>
+      <span class="stat">Keys <strong id="stat-keys">0</strong></span>
+      <span class="stat">Depth <strong id="stat-depth">0</strong></span>
+      <span class="stat">Nodes <strong id="stat-nodes">0</strong></span>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <section id="editor-pane" class="pane" aria-label="JSON editor">
+      <div class="pane-header">
+        <div class="pane-title">
+          <span>Input</span>
+          <span id="cursor-pos" class="pane-meta">Ln 1, Col 1</span>
+        </div>
+        <div class="pane-actions">
+          <span class="pane-meta">Drop .json file anywhere</span>
+        </div>
+      </div>
+
+      <div class="editor-wrap">
+        <pre id="gutter" class="gutter" aria-hidden="true">1</pre>
+        <textarea id="input" spellcheck="false" aria-label="JSON input"></textarea>
+      </div>
+
+      <div id="error-box" class="error-box" role="alert">
+        <div class="error-head">
+          <span id="error-title">Syntax Error</span>
+          <button id="btn-jump-error" class="error-jump" type="button">Jump to error</button>
+        </div>
+        <pre id="error-snippet" class="error-snippet"></pre>
+      </div>
+    </section>
+
+    <section class="pane" aria-label="Interactive JSON tree view">
+      <div class="pane-header">
+        <div class="pane-title">
+          <span id="tree-heading">Tree View</span>
+          <span id="tree-sub" class="pane-meta">Click any node to copy path</span>
+        </div>
+        <div class="pane-actions">
+          <button id="btn-copy-result" class="btn btn-ghost" type="button" style="display:none">Copy Match</button>
+          <button id="btn-expand-all" class="btn btn-ghost" type="button">Expand All</button>
+          <button id="btn-collapse-all" class="btn btn-ghost" type="button">Collapse All</button>
+        </div>
+      </div>
+
+      <div class="path-bar">
+        <span>Path: <span id="active-path" class="path-current">$</span></span>
+        <span id="tree-type-summary" class="pane-meta"></span>
+      </div>
+
+      <div id="tree" class="tree-root"></div>
+    </section>
+  </main>
+</div>
+
+<div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+  <div class="drop-card">
+    <strong>Drop JSON file to inspect</strong>
+    <span>Processed locally in your browser — nothing leaves this page</span>
   </div>
-  <div id="error" class="error-msg" style="display:none"></div>
+</div>
 
-  <div id="tree"></div>
-</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script>
-function escapeHtml(str) {
-  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
+<script id="json-core">
+(function (root) {
+  "use strict";
 
-function renderValue(value) {
-  if (Array.isArray(value)) {
-    if (value.length === 0) return "[]";
-    const items = value.map((v, i) =>
-      `<div class="row"><span class="key">${i}:</span> ${renderValue(v)}</div>`
-    ).join("");
-    return `<details open><summary>[${value.length} item${value.length === 1 ? "" : "s"}]</summary>${items}</details>`;
+  const SAMPLE_JSON_OBJ = {
+    service: "json-format",
+    version: "2.0.0",
+    offline: true,
+    user: {
+      id: 1042,
+      name: "hina",
+      roles: ["maintainer", "reviewer", "admin"],
+      preferences: {
+        theme: "tokyo-night",
+        indent: 2,
+        sortKeys: false
+      }
+    },
+    metrics: {
+      latencyMs: 0.4,
+      dependencies: 0,
+      networkCalls: null
+    },
+    endpoints: [
+      { path: "/health", method: "GET", public: true },
+      { path: "/v2/inspect", method: "POST", public: false }
+    ]
+  };
+
+  function getSampleJson() {
+    return JSON.stringify(SAMPLE_JSON_OBJ, null, 2);
   }
-  if (value !== null && typeof value === "object") {
-    const keys = Object.keys(value);
-    if (keys.length === 0) return "{}";
-    const rows = keys.map((k) =>
-      `<div class="row"><span class="key">"${escapeHtml(k)}":</span> ${renderValue(value[k])}</div>`
-    ).join("");
-    return `<details open><summary>{${keys.length} key${keys.length === 1 ? "" : "s"}}</summary>${rows}</details>`;
-  }
-  if (typeof value === "string") return `<span class="string">"${escapeHtml(value)}"</span>`;
-  if (typeof value === "number") return `<span class="number">${value}</span>`;
-  return `<span class="literal">${String(value)}</span>`;
-}
 
-function render() {
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function utf8ByteLength(str) {
+    if (typeof TextEncoder !== "undefined") {
+      return new TextEncoder().encode(str).length;
+    }
+    return unescape(encodeURIComponent(str)).length;
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function resolveIndent(indentOption) {
+    if (indentOption === "tab" || indentOption === "\t") return "\t";
+    if (indentOption === 4 || indentOption === "4") return 4;
+    return 2;
+  }
+
+  function formatJson(text, indentOption) {
+    const parsed = JSON.parse(text);
+    return JSON.stringify(parsed, null, resolveIndent(indentOption));
+  }
+
+  function minifyJson(text) {
+    const parsed = JSON.parse(text);
+    return JSON.stringify(parsed);
+  }
+
+  function sortKeysDeep(value) {
+    if (Array.isArray(value)) {
+      return value.map(sortKeysDeep);
+    }
+    if (value !== null && typeof value === "object") {
+      const sorted = {};
+      const keys = Object.keys(value).sort(function (a, b) {
+        return a < b ? -1 : a > b ? 1 : 0;
+      });
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        sorted[k] = sortKeysDeep(value[k]);
+      }
+      return sorted;
+    }
+    return value;
+  }
+
+  function formatSortedJson(text, indentOption) {
+    const parsed = JSON.parse(text);
+    return JSON.stringify(sortKeysDeep(parsed), null, resolveIndent(indentOption));
+  }
+
+  function parseJsonPath(expr) {
+    const raw = String(expr || "").trim();
+    if (!raw || raw === "$" || raw === "$.") {
+      return { ok: true, tokens: [] };
+    }
+
+    let i = 0;
+    if (raw[0] === "$") {
+      i = 1;
+      if (raw[i] === ".") i++;
+    }
+
+    const tokens = [];
+    while (i < raw.length) {
+      const ch = raw[i];
+      if (ch === ".") {
+        i++;
+        if (i >= raw.length) {
+          return { ok: false, error: "Trailing '.' in path expression" };
+        }
+        if (raw[i] === "*") {
+          tokens.push({ type: "wildcard" });
+          i++;
+          continue;
+        }
+        let key = "";
+        while (i < raw.length && raw[i] !== "." && raw[i] !== "[") {
+          key += raw[i++];
+        }
+        if (!key) {
+          return { ok: false, error: "Expected key after '.' at position " + i };
+        }
+        tokens.push({ type: "key", value: key });
+      } else if (ch === "[") {
+        i++;
+        if (i >= raw.length) {
+          return { ok: false, error: "Unclosed '[' in path expression" };
+        }
+        if (raw[i] === "*" && raw[i + 1] === "]") {
+          tokens.push({ type: "wildcard" });
+          i += 2;
+        } else if (raw[i] === "'" || raw[i] === '"') {
+          const quote = raw[i++];
+          let key = "";
+          let closed = false;
+          while (i < raw.length) {
+            if (raw[i] === "\\" && i + 1 < raw.length) {
+              key += raw[i + 1];
+              i += 2;
+            } else if (raw[i] === quote) {
+              i++;
+              closed = true;
+              break;
+            } else {
+              key += raw[i++];
+            }
+          }
+          if (!closed || raw[i] !== "]") {
+            return { ok: false, error: "Unclosed quoted bracket key" };
+          }
+          i++;
+          tokens.push({ type: "key", value: key });
+        } else {
+          let numStr = "";
+          while (i < raw.length && raw[i] !== "]") {
+            numStr += raw[i++];
+          }
+          if (raw[i] !== "]") {
+            return { ok: false, error: "Unclosed '[' index" };
+          }
+          i++;
+          if (!/^-?\d+$/.test(numStr.trim())) {
+            return { ok: false, error: "Invalid array index [" + numStr + "]" };
+          }
+          tokens.push({ type: "index", value: parseInt(numStr.trim(), 10) });
+        }
+        if (raw[i] === ".") {
+          if (i + 1 >= raw.length) {
+            return { ok: false, error: "Trailing '.' in path expression" };
+          }
+        }
+      } else if (ch === "*") {
+        tokens.push({ type: "wildcard" });
+        i++;
+      } else {
+        let key = "";
+        while (i < raw.length && raw[i] !== "." && raw[i] !== "[") {
+          key += raw[i++];
+        }
+        tokens.push({ type: "key", value: key });
+      }
+    }
+    return { ok: true, tokens: tokens };
+  }
+
+  function formatPathSegment(parentPath, key, isArrayIndex) {
+    if (isArrayIndex) return parentPath + "[" + key + "]";
+    if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)) {
+      return parentPath + "." + key;
+    }
+    return parentPath + "[" + JSON.stringify(key) + "]";
+  }
+
+  function queryJsonPath(data, expr) {
+    const parsed = parseJsonPath(expr);
+    if (!parsed.ok) {
+      return { ok: false, found: false, value: undefined, matches: [], isWildcard: false, error: parsed.error };
+    }
+
+    const tokens = parsed.tokens;
+    const isWildcard = tokens.some(function (t) { return t.type === "wildcard"; });
+    let current = [{ path: "$", value: data }];
+
+    for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
+      const tok = tokens[tIdx];
+      const next = [];
+      for (let cIdx = 0; cIdx < current.length; cIdx++) {
+        const node = current[cIdx];
+        const val = node.value;
+        if (tok.type === "key") {
+          if (val !== null && typeof val === "object" && !Array.isArray(val) && Object.prototype.hasOwnProperty.call(val, tok.value)) {
+            next.push({ path: formatPathSegment(node.path, tok.value, false), value: val[tok.value] });
+          } else if (Array.isArray(val) && /^\d+$/.test(tok.value)) {
+            const idx = parseInt(tok.value, 10);
+            if (idx >= 0 && idx < val.length) {
+              next.push({ path: formatPathSegment(node.path, idx, true), value: val[idx] });
+            }
+          }
+        } else if (tok.type === "index") {
+          if (Array.isArray(val)) {
+            const idx = tok.value < 0 ? val.length + tok.value : tok.value;
+            if (idx >= 0 && idx < val.length) {
+              next.push({ path: formatPathSegment(node.path, idx, true), value: val[idx] });
+            }
+          }
+        } else if (tok.type === "wildcard") {
+          if (Array.isArray(val)) {
+            for (let k = 0; k < val.length; k++) {
+              next.push({ path: formatPathSegment(node.path, k, true), value: val[k] });
+            }
+          } else if (val !== null && typeof val === "object") {
+            const keys = Object.keys(val);
+            for (let k = 0; k < keys.length; k++) {
+              next.push({ path: formatPathSegment(node.path, keys[k], false), value: val[keys[k]] });
+            }
+          }
+        }
+      }
+      current = next;
+      if (current.length === 0) break;
+    }
+
+    if (current.length === 0) {
+      return { ok: true, found: false, value: undefined, matches: [], isWildcard: isWildcard };
+    }
+
+    const resultValue = isWildcard
+      ? current.map(function (m) { return m.value; })
+      : current[0].value;
+
+    return {
+      ok: true,
+      found: true,
+      value: resultValue,
+      matches: current,
+      isWildcard: isWildcard
+    };
+  }
+
+  function computeStats(rawText, parsedValue) {
+    const rawBytes = utf8ByteLength(rawText || "");
+    const formattedBytes = utf8ByteLength(JSON.stringify(parsedValue, null, 2));
+    const minifiedBytes = utf8ByteLength(JSON.stringify(parsedValue));
+    const savingsBytes = Math.max(0, rawBytes - minifiedBytes);
+    const savingsPercent = rawBytes > 0
+      ? Number((((rawBytes - minifiedBytes) / rawBytes) * 100).toFixed(1))
+      : 0;
+
+    let keys = 0;
+    let nodes = 0;
+    let maxDepth = 0;
+    const types = { objects: 0, arrays: 0, strings: 0, numbers: 0, booleans: 0, nulls: 0 };
+
+    function walk(val, depth) {
+      nodes++;
+      if (Array.isArray(val)) {
+        types.arrays++;
+        if (depth + 1 > maxDepth) maxDepth = depth + 1;
+        for (let i = 0; i < val.length; i++) {
+          walk(val[i], depth + 1);
+        }
+      } else if (val !== null && typeof val === "object") {
+        types.objects++;
+        if (depth + 1 > maxDepth) maxDepth = depth + 1;
+        const objKeys = Object.keys(val);
+        keys += objKeys.length;
+        for (let i = 0; i < objKeys.length; i++) {
+          walk(val[objKeys[i]], depth + 1);
+        }
+      } else if (typeof val === "string") {
+        types.strings++;
+      } else if (typeof val === "number") {
+        types.numbers++;
+      } else if (typeof val === "boolean") {
+        types.booleans++;
+      } else {
+        types.nulls++;
+      }
+    }
+
+    walk(parsedValue, 0);
+
+    return {
+      rawBytes: rawBytes,
+      formattedBytes: formattedBytes,
+      minifiedBytes: minifiedBytes,
+      savingsBytes: savingsBytes,
+      savingsPercent: savingsPercent,
+      keys: keys,
+      nodes: nodes,
+      depth: maxDepth,
+      types: types
+    };
+  }
+
+  function offsetToLineCol(text, offset) {
+    const clamped = Math.max(0, Math.min(offset, text.length));
+    let line = 1;
+    let col = 1;
+    for (let i = 0; i < clamped; i++) {
+      if (text[i] === "\n") {
+        line++;
+        col = 1;
+      } else {
+        col++;
+      }
+    }
+    return { line: line, column: col, offset: clamped };
+  }
+
+  function buildErrorSnippet(text, line, column) {
+    const lines = text.split(/\r?\n/);
+    const idx = Math.max(0, Math.min(line - 1, lines.length - 1));
+    const start = Math.max(0, idx - 1);
+    const end = Math.min(lines.length - 1, idx + 1);
+    const padW = String(end + 1).length;
+    const out = [];
+    for (let i = start; i <= end; i++) {
+      const lnNum = String(i + 1).padStart(padW, " ");
+      const marker = i === idx ? ">" : " ";
+      const lineStr = lines[i];
+      out.push(marker + " " + lnNum + " | " + lineStr);
+      if (i === idx) {
+        const caretOffset = Math.max(0, column - 1);
+        out.push("  " + " ".repeat(padW) + " | " + " ".repeat(caretOffset) + "^");
+      }
+    }
+    return out.join("\n");
+  }
+
+  /* Strict RFC 8259 diagnostic parser to locate exact line:column on invalid JSON */
+  function findJsonSyntaxError(text) {
+    const src = String(text || "");
+    const len = src.length;
+    let i = 0;
+
+    function skipWs() {
+      while (i < len) {
+        const c = src.charCodeAt(i);
+        if (c === 32 || c === 9 || c === 10 || c === 13) i++;
+        else break;
+      }
+    }
+
+    function fail(pos, msg) {
+      const lc = offsetToLineCol(src, pos);
+      const err = new Error(msg);
+      err._diag = { line: lc.line, column: lc.column, offset: lc.offset, message: msg };
+      throw err;
+    }
+
+    function parseString() {
+      const start = i;
+      i++; // opening "
+      while (i < len) {
+        const ch = src.charCodeAt(i);
+        if (ch === 34) { // "
+          i++;
+          return;
+        }
+        if (ch < 0x20) {
+          fail(i, "Unescaped control character in string literal");
+        }
+        if (ch === 92) { // backslash
+          i++;
+          if (i >= len) fail(i, "Unterminated escape sequence in string");
+          const esc = src[i];
+          if ('"\\/bfnrt'.indexOf(esc) !== -1) {
+            i++;
+          } else if (esc === "u") {
+            i++;
+            for (let h = 0; h < 4; h++) {
+              if (i >= len || !/[0-9a-fA-F]/.test(src[i])) {
+                fail(i, "Invalid Unicode \\uXXXX escape sequence");
+              }
+              i++;
+            }
+          } else {
+            fail(i, "Invalid escape sequence '\\" + esc + "'");
+          }
+        } else {
+          i++;
+        }
+      }
+      fail(start, "Unterminated string literal");
+    }
+
+    function parseNumber() {
+      const start = i;
+      if (src[i] === "-") i++;
+      if (i >= len || src[i] < "0" || src[i] > "9") {
+        fail(start, "Invalid number");
+      }
+      if (src[i] === "0") {
+        i++;
+        if (i < len && src[i] >= "0" && src[i] <= "9") {
+          fail(i, "Leading zero in number is not allowed");
+        }
+      } else {
+        while (i < len && src[i] >= "0" && src[i] <= "9") i++;
+      }
+      if (i < len && src[i] === ".") {
+        i++;
+        if (i >= len || src[i] < "0" || src[i] > "9") {
+          fail(i, "Expected digit after decimal point");
+        }
+        while (i < len && src[i] >= "0" && src[i] <= "9") i++;
+      }
+      if (i < len && (src[i] === "e" || src[i] === "E")) {
+        i++;
+        if (i < len && (src[i] === "+" || src[i] === "-")) i++;
+        if (i >= len || src[i] < "0" || src[i] > "9") {
+          fail(i, "Expected digit in exponent");
+        }
+        while (i < len && src[i] >= "0" && src[i] <= "9") i++;
+      }
+    }
+
+    function parseLiteral(word) {
+      for (let k = 0; k < word.length; k++) {
+        if (i + k >= len || src[i + k] !== word[k]) {
+          fail(i, "Unexpected token '" + src.slice(i, i + 10) + "'");
+        }
+      }
+      i += word.length;
+    }
+
+    function parseArray() {
+      i++; // [
+      skipWs();
+      if (i >= len) fail(i, "Unexpected end of input in array (expected ']')");
+      if (src[i] === "]") {
+        i++;
+        return;
+      }
+      while (true) {
+        parseValue();
+        skipWs();
+        if (i >= len) fail(i, "Unexpected end of input in array (expected ',' or ']')");
+        if (src[i] === "]") {
+          i++;
+          return;
+        }
+        if (src[i] !== ",") {
+          fail(i, "Expected ',' or ']' in array, found '" + src[i] + "'");
+        }
+        const commaPos = i;
+        i++;
+        skipWs();
+        if (i < len && src[i] === "]") {
+          fail(commaPos, "Trailing comma in array");
+        }
+      }
+    }
+
+    function parseObject() {
+      i++; // {
+      skipWs();
+      if (i >= len) fail(i, "Unexpected end of input in object (expected '}')");
+      if (src[i] === "}") {
+        i++;
+        return;
+      }
+      while (true) {
+        skipWs();
+        if (i >= len) fail(i, "Expected property name string in object");
+        if (src[i] !== '"') {
+          if (src[i] === "'") fail(i, "Strings must use double quotes (\"), not single quotes");
+          fail(i, "Expected double-quoted property name, found '" + src[i] + "'");
+        }
+        parseString();
+        skipWs();
+        if (i >= len || src[i] !== ":") {
+          fail(i, "Expected ':' after object property name");
+        }
+        i++;
+        parseValue();
+        skipWs();
+        if (i >= len) fail(i, "Unexpected end of input in object (expected ',' or '}')");
+        if (src[i] === "}") {
+          i++;
+          return;
+        }
+        if (src[i] !== ",") {
+          fail(i, "Expected ',' or '}' in object, found '" + src[i] + "'");
+        }
+        const commaPos = i;
+        i++;
+        skipWs();
+        if (i < len && src[i] === "}") {
+          fail(commaPos, "Trailing comma in object");
+        }
+      }
+    }
+
+    function parseValue() {
+      skipWs();
+      if (i >= len) fail(i, "Unexpected end of JSON input");
+      const ch = src[i];
+      if (ch === "{") return parseObject();
+      if (ch === "[") return parseArray();
+      if (ch === '"') return parseString();
+      if (ch === "t") return parseLiteral("true");
+      if (ch === "f") return parseLiteral("false");
+      if (ch === "n") return parseLiteral("null");
+      if (ch === "-" || (ch >= "0" && ch <= "9")) return parseNumber();
+      if (ch === "'") fail(i, "Strings must use double quotes (\"), not single quotes");
+      fail(i, "Unexpected token '" + ch + "'");
+    }
+
+    try {
+      skipWs();
+      if (len === 0 || i >= len) {
+        fail(0, "Empty input — expected a JSON value");
+      }
+      parseValue();
+      skipWs();
+      if (i < len) {
+        fail(i, "Unexpected trailing character '" + src[i] + "' after JSON value");
+      }
+      return null;
+    } catch (e) {
+      if (e && e._diag) return e._diag;
+      throw e;
+    }
+  }
+
+  function diagnoseJsonError(text, nativeErr) {
+    const src = String(text || "");
+    const diag = findJsonSyntaxError(src);
+    if (diag) {
+      return {
+        line: diag.line,
+        column: diag.column,
+        offset: diag.offset,
+        message: diag.message,
+        snippet: buildErrorSnippet(src, diag.line, diag.column)
+      };
+    }
+
+    const msg = nativeErr && nativeErr.message ? nativeErr.message : "Invalid JSON";
+    const lcMatch = msg.match(/line\s+(\d+)\s+column\s+(\d+)/i);
+    if (lcMatch) {
+      const line = parseInt(lcMatch[1], 10);
+      const column = parseInt(lcMatch[2], 10);
+      return { line: line, column: column, offset: 0, message: msg, snippet: buildErrorSnippet(src, line, column) };
+    }
+    const posMatch = msg.match(/position\s+(\d+)/i);
+    if (posMatch) {
+      const lc = offsetToLineCol(src, parseInt(posMatch[1], 10));
+      return { line: lc.line, column: lc.column, offset: lc.offset, message: msg, snippet: buildErrorSnippet(src, lc.line, lc.column) };
+    }
+    return { line: 1, column: 1, offset: 0, message: msg, snippet: buildErrorSnippet(src, 1, 1) };
+  }
+
+  function getValueType(value) {
+    if (value === null) return "null";
+    if (Array.isArray(value)) return "array";
+    return typeof value;
+  }
+
+  function renderTreeHtml(value, basePath, depth, defaultExpandDepth) {
+    const path = basePath || "$";
+    const d = depth || 0;
+    const maxOpen = defaultExpandDepth === undefined ? 3 : defaultExpandDepth;
+
+    function renderEntry(keyHtml, val, nodePath, curDepth) {
+      const type = getValueType(val);
+      const safePath = escapeHtml(nodePath);
+
+      if (type === "array") {
+        if (val.length === 0) {
+          return '<div class="tree-leaf" data-path="' + safePath + '">' +
+            keyHtml +
+            '<span class="t-badge b-arr">ARR</span>' +
+            '<span class="t-count">[] (0 items)</span>' +
+            '</div>';
+        }
+        const openAttr = curDepth < maxOpen ? " open" : "";
+        const label = val.length === 1 ? "1 item" : val.length + " items";
+        const children = val.map(function (item, idx) {
+          const childPath = formatPathSegment(nodePath, idx, true);
+          const childKey = '<span class="t-key" data-path="' + escapeHtml(childPath) + '">' + idx + '</span><span class="t-colon">:</span>';
+          return renderEntry(childKey, item, childPath, curDepth + 1);
+        }).join("");
+        return '<details class="tree-group"' + openAttr + ' data-path="' + safePath + '">' +
+          '<summary data-path="' + safePath + '">' +
+            keyHtml +
+            '<span class="t-badge b-arr">ARR</span>' +
+            '<span class="t-count">[' + label + ']</span>' +
+          '</summary>' +
+          children +
+          '</details>';
+      }
+
+      if (type === "object") {
+        const keys = Object.keys(val);
+        if (keys.length === 0) {
+          return '<div class="tree-leaf" data-path="' + safePath + '">' +
+            keyHtml +
+            '<span class="t-badge b-obj">OBJ</span>' +
+            '<span class="t-count">{} (0 keys)</span>' +
+            '</div>';
+        }
+        const openAttr = curDepth < maxOpen ? " open" : "";
+        const label = keys.length === 1 ? "1 key" : keys.length + " keys";
+        const children = keys.map(function (k) {
+          const childPath = formatPathSegment(nodePath, k, false);
+          const childKey = '<span class="t-key" data-path="' + escapeHtml(childPath) + '">"' + escapeHtml(k) + '"</span><span class="t-colon">:</span>';
+          return renderEntry(childKey, val[k], childPath, curDepth + 1);
+        }).join("");
+        return '<details class="tree-group"' + openAttr + ' data-path="' + safePath + '">' +
+          '<summary data-path="' + safePath + '">' +
+            keyHtml +
+            '<span class="t-badge b-obj">OBJ</span>' +
+            '<span class="t-count">{' + label + '}</span>' +
+          '</summary>' +
+          children +
+          '</details>';
+      }
+
+      if (type === "string") {
+        return '<div class="tree-leaf" data-path="' + safePath + '">' +
+          keyHtml +
+          '<span class="t-badge b-str">STR</span>' +
+          '<span class="v-str">"' + escapeHtml(val) + '"</span>' +
+          '</div>';
+      }
+      if (type === "number") {
+        return '<div class="tree-leaf" data-path="' + safePath + '">' +
+          keyHtml +
+          '<span class="t-badge b-num">NUM</span>' +
+          '<span class="v-num">' + String(val) + '</span>' +
+          '</div>';
+      }
+      if (type === "boolean") {
+        return '<div class="tree-leaf" data-path="' + safePath + '">' +
+          keyHtml +
+          '<span class="t-badge b-bool">BOOL</span>' +
+          '<span class="v-bool">' + String(val) + '</span>' +
+          '</div>';
+      }
+      return '<div class="tree-leaf" data-path="' + safePath + '">' +
+        keyHtml +
+        '<span class="t-badge b-null">NULL</span>' +
+        '<span class="v-null">null</span>' +
+        '</div>';
+    }
+
+    const rootKey = '<span class="t-key" data-path="' + escapeHtml(path) + '">' + escapeHtml(path) + '</span><span class="t-colon">:</span>';
+    return renderEntry(rootKey, value, path, d);
+  }
+
+  root.JsonCore = {
+    SAMPLE_JSON_OBJ: SAMPLE_JSON_OBJ,
+    getSampleJson: getSampleJson,
+    escapeHtml: escapeHtml,
+    utf8ByteLength: utf8ByteLength,
+    formatBytes: formatBytes,
+    resolveIndent: resolveIndent,
+    formatJson: formatJson,
+    minifyJson: minifyJson,
+    sortKeysDeep: sortKeysDeep,
+    formatSortedJson: formatSortedJson,
+    parseJsonPath: parseJsonPath,
+    formatPathSegment: formatPathSegment,
+    queryJsonPath: queryJsonPath,
+    computeStats: computeStats,
+    offsetToLineCol: offsetToLineCol,
+    diagnoseJsonError: diagnoseJsonError,
+    getValueType: getValueType,
+    renderTreeHtml: renderTreeHtml
+  };
+})(typeof globalThis !== "undefined" ? globalThis : window);
+</script>
+
+<script id="json-ui">
+(function () {
+  "use strict";
+
+  const Core = window.JsonCore;
   const inputEl = document.getElementById("input");
-  const errorEl = document.getElementById("error");
+  const gutterEl = document.getElementById("gutter");
+  const editorPane = document.getElementById("editor-pane");
+  const errorBox = document.getElementById("error-box");
+  const errorTitle = document.getElementById("error-title");
+  const errorSnippet = document.getElementById("error-snippet");
+  const btnJumpError = document.getElementById("btn-jump-error");
   const treeEl = document.getElementById("tree");
+  const treeHeading = document.getElementById("tree-heading");
+  const treeTypeSummary = document.getElementById("tree-type-summary");
+  const activePathEl = document.getElementById("active-path");
+  const cursorPosEl = document.getElementById("cursor-pos");
 
-  inputEl.classList.remove("error");
-  errorEl.style.display = "none";
+  const statusPill = document.getElementById("status-pill");
+  const statusText = document.getElementById("status-text");
+  const statRaw = document.getElementById("stat-raw");
+  const statMin = document.getElementById("stat-min");
+  const statSavings = document.getElementById("stat-savings");
+  const statKeys = document.getElementById("stat-keys");
+  const statDepth = document.getElementById("stat-depth");
+  const statNodes = document.getElementById("stat-nodes");
 
-  let value;
-  try {
-    value = JSON.parse(inputEl.value);
-  } catch (e) {
-    inputEl.classList.add("error");
-    errorEl.textContent = e.message;
-    errorEl.style.display = "block";
-    treeEl.innerHTML = "";
-    return;
+  const indentSelect = document.getElementById("indent-select");
+  const queryInput = document.getElementById("query-input");
+  const queryStatus = document.getElementById("query-status");
+  const queryClear = document.getElementById("query-clear");
+  const btnCopyResult = document.getElementById("btn-copy-result");
+  const dropOverlay = document.getElementById("drop-overlay");
+  const fileInput = document.getElementById("file-input");
+  const toastEl = document.getElementById("toast");
+  const btnTheme = document.getElementById("btn-theme");
+
+  let lastParsed = null;
+  let lastErrorOffset = 0;
+  let lastQueryValue = undefined;
+  let hasActiveQuery = false;
+  let toastTimer = null;
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove("show");
+    }, 2000);
   }
 
-  treeEl.innerHTML = renderValue(value);
-}
+  function copyText(text, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast(label || "Copied to clipboard");
+      }).catch(function () {
+        fallbackCopy(text, label);
+      });
+    } else {
+      fallbackCopy(text, label);
+    }
+  }
 
-document.getElementById("input").addEventListener("input", render);
-document.getElementById("format").addEventListener("click", () => {
-  try {
-    document.getElementById("input").value = JSON.stringify(JSON.parse(document.getElementById("input").value), null, 2);
-    render();
-  } catch (e) { /* leave input as-is; error is already shown by render() */ }
-});
-document.getElementById("minify").addEventListener("click", () => {
-  try {
-    document.getElementById("input").value = JSON.stringify(JSON.parse(document.getElementById("input").value));
-    render();
-  } catch (e) { /* leave input as-is */ }
-});
+  function fallbackCopy(text, label) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      showToast(label || "Copied to clipboard");
+    } catch (e) {
+      showToast("Clipboard unavailable");
+    }
+    document.body.removeChild(ta);
+  }
 
-render();
+  function updateGutter(errorLine) {
+    const lines = inputEl.value.split(/\r?\n/).length;
+    const parts = [];
+    for (let i = 1; i <= lines; i++) {
+      if (errorLine && i === errorLine) {
+        parts.push('<span class="err-line">' + i + '</span>');
+      } else {
+        parts.push(String(i));
+      }
+    }
+    gutterEl.innerHTML = parts.join("\n");
+  }
+
+  function updateCursorPos() {
+    const pos = inputEl.selectionStart || 0;
+    const lc = Core.offsetToLineCol(inputEl.value, pos);
+    cursorPosEl.textContent = "Ln " + lc.line + ", Col " + lc.column;
+  }
+
+  function renderTree() {
+    const expr = queryInput.value.trim();
+    queryClear.classList.toggle("visible", expr.length > 0);
+    hasActiveQuery = expr.length > 0;
+
+    if (lastParsed === null && inputEl.value.trim() === "") {
+      treeHeading.textContent = "Tree View";
+      treeEl.innerHTML = '<div class="empty-state">Paste JSON, click <strong>Sample</strong>, or drop a <code>.json</code> file to inspect.</div>';
+      queryStatus.textContent = "";
+      queryStatus.className = "query-status";
+      btnCopyResult.style.display = "none";
+      return;
+    }
+
+    if (lastParsed === undefined) {
+      treeHeading.textContent = "Tree View";
+      treeEl.innerHTML = '<div class="empty-state">Fix the JSON syntax error on the left to inspect the tree.</div>';
+      queryStatus.textContent = "";
+      queryStatus.className = "query-status";
+      btnCopyResult.style.display = "none";
+      return;
+    }
+
+    if (!expr) {
+      treeHeading.textContent = "Tree View";
+      queryStatus.textContent = "";
+      queryStatus.className = "query-status";
+      btnCopyResult.style.display = "none";
+      activePathEl.textContent = "$";
+      treeEl.innerHTML = Core.renderTreeHtml(lastParsed, "$", 0, 3);
+      return;
+    }
+
+    const res = Core.queryJsonPath(lastParsed, expr);
+    if (!res.ok) {
+      treeHeading.textContent = "Query Error";
+      queryStatus.textContent = "invalid";
+      queryStatus.className = "query-status miss";
+      btnCopyResult.style.display = "none";
+      treeEl.innerHTML = '<div class="empty-state">' + Core.escapeHtml(res.error) + '</div>';
+      return;
+    }
+
+    if (!res.found) {
+      treeHeading.textContent = "Query Result";
+      queryStatus.textContent = "0 matches";
+      queryStatus.className = "query-status miss";
+      btnCopyResult.style.display = "none";
+      treeEl.innerHTML = '<div class="empty-state">No match for <code>' + Core.escapeHtml(expr) + '</code></div>';
+      return;
+    }
+
+    treeHeading.textContent = "Query Result";
+    const countLabel = res.matches.length === 1 ? "1 match" : res.matches.length + " matches";
+    queryStatus.textContent = countLabel;
+    queryStatus.className = "query-status hit";
+    lastQueryValue = res.value;
+    btnCopyResult.style.display = "inline-flex";
+
+    if (res.isWildcard) {
+      activePathEl.textContent = expr.startsWith("$") ? expr : "$." + expr;
+      treeEl.innerHTML = res.matches.map(function (m) {
+        return Core.renderTreeHtml(m.value, m.path, 0, 3);
+      }).join("");
+    } else {
+      const m = res.matches[0];
+      activePathEl.textContent = m.path;
+      treeEl.innerHTML = Core.renderTreeHtml(m.value, m.path, 0, 3);
+    }
+  }
+
+  function renderAll() {
+    const raw = inputEl.value;
+    updateCursorPos();
+
+    if (!raw.trim()) {
+      lastParsed = null;
+      editorPane.classList.remove("has-error");
+      errorBox.classList.remove("visible");
+      updateGutter(null);
+      statusPill.className = "status-pill valid";
+      statusText.textContent = "Ready";
+      statRaw.textContent = "0 B";
+      statMin.textContent = "0 B";
+      statSavings.textContent = "0%";
+      statKeys.textContent = "0";
+      statDepth.textContent = "0";
+      statNodes.textContent = "0";
+      treeTypeSummary.textContent = "";
+      renderTree();
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      lastParsed = parsed;
+      editorPane.classList.remove("has-error");
+      errorBox.classList.remove("visible");
+      updateGutter(null);
+
+      const stats = Core.computeStats(raw, parsed);
+      statusPill.className = "status-pill valid";
+      statusText.textContent = "Valid JSON";
+      statRaw.textContent = Core.formatBytes(stats.rawBytes);
+      statMin.textContent = Core.formatBytes(stats.minifiedBytes);
+      statSavings.textContent = stats.savingsPercent + "%";
+      statKeys.textContent = String(stats.keys);
+      statDepth.textContent = String(stats.depth);
+      statNodes.textContent = String(stats.nodes);
+      treeTypeSummary.textContent =
+        stats.types.objects + " obj · " + stats.types.arrays + " arr · " +
+        (stats.types.strings + stats.types.numbers + stats.types.booleans + stats.types.nulls) + " prim";
+    } catch (err) {
+      lastParsed = undefined;
+      const diag = Core.diagnoseJsonError(raw, err);
+      lastErrorOffset = diag.offset;
+      editorPane.classList.add("has-error");
+      errorBox.classList.add("visible");
+      errorTitle.textContent = "Line " + diag.line + ", Column " + diag.column + " — " + diag.message;
+      errorSnippet.textContent = diag.snippet;
+      updateGutter(diag.line);
+
+      statusPill.className = "status-pill invalid";
+      statusText.textContent = "Error " + diag.line + ":" + diag.column;
+      statRaw.textContent = Core.formatBytes(Core.utf8ByteLength(raw));
+      statMin.textContent = "—";
+      statSavings.textContent = "—";
+      statKeys.textContent = "—";
+      statDepth.textContent = "—";
+      statNodes.textContent = "—";
+      treeTypeSummary.textContent = "";
+    }
+
+    renderTree();
+  }
+
+  // Events: Editor
+  inputEl.addEventListener("input", renderAll);
+  inputEl.addEventListener("click", updateCursorPos);
+  inputEl.addEventListener("keyup", updateCursorPos);
+  inputEl.addEventListener("scroll", function () {
+    gutterEl.scrollTop = inputEl.scrollTop;
+  });
+
+  // Tab inserts spaces/tab cleanly inside editor
+  inputEl.addEventListener("keydown", function (e) {
+    if (e.key === "Tab" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      const start = inputEl.selectionStart;
+      const end = inputEl.selectionEnd;
+      const indentStr = indentSelect.value === "tab" ? "\t" : " ".repeat(Number(indentSelect.value) || 2);
+      inputEl.value = inputEl.value.slice(0, start) + indentStr + inputEl.value.slice(end);
+      inputEl.selectionStart = inputEl.selectionEnd = start + indentStr.length;
+      renderAll();
+    } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      document.getElementById("btn-format").click();
+    }
+  });
+
+  btnJumpError.addEventListener("click", function () {
+    inputEl.focus();
+    inputEl.setSelectionRange(lastErrorOffset, lastErrorOffset);
+    updateCursorPos();
+  });
+
+  // Toolbar Actions
+  document.getElementById("btn-format").addEventListener("click", function () {
+    try {
+      inputEl.value = Core.formatJson(inputEl.value, indentSelect.value);
+      renderAll();
+      showToast("Formatted (" + indentSelect.options[indentSelect.selectedIndex].text + ")");
+    } catch (e) {
+      showToast("Fix syntax error before formatting");
+    }
+  });
+
+  document.getElementById("btn-minify").addEventListener("click", function () {
+    try {
+      inputEl.value = Core.minifyJson(inputEl.value);
+      renderAll();
+      showToast("Minified JSON");
+    } catch (e) {
+      showToast("Fix syntax error before minifying");
+    }
+  });
+
+  document.getElementById("btn-sort").addEventListener("click", function () {
+    try {
+      inputEl.value = Core.formatSortedJson(inputEl.value, indentSelect.value);
+      renderAll();
+      showToast("Sorted keys A–Z recursively");
+    } catch (e) {
+      showToast("Fix syntax error before sorting");
+    }
+  });
+
+  document.getElementById("btn-copy").addEventListener("click", function () {
+    if (!inputEl.value.trim()) {
+      showToast("Nothing to copy");
+      return;
+    }
+    copyText(inputEl.value, "Copied JSON to clipboard");
+  });
+
+  btnCopyResult.addEventListener("click", function () {
+    if (lastQueryValue === undefined) return;
+    const text = typeof lastQueryValue === "string"
+      ? lastQueryValue
+      : JSON.stringify(lastQueryValue, null, Core.resolveIndent(indentSelect.value));
+    copyText(text, "Copied query match");
+  });
+
+  // Query Filter
+  queryInput.addEventListener("input", renderTree);
+  queryClear.addEventListener("click", function () {
+    queryInput.value = "";
+    renderTree();
+    queryInput.focus();
+  });
+
+  // Tree Expand / Collapse & Click-to-copy path
+  document.getElementById("btn-expand-all").addEventListener("click", function () {
+    treeEl.querySelectorAll("details").forEach(function (d) { d.open = true; });
+  });
+
+  document.getElementById("btn-collapse-all").addEventListener("click", function () {
+    const all = treeEl.querySelectorAll("details");
+    all.forEach(function (d, idx) {
+      d.open = idx === 0;
+    });
+  });
+
+  treeEl.addEventListener("mouseover", function (e) {
+    const target = e.target.closest("[data-path]");
+    if (target) {
+      activePathEl.textContent = target.getAttribute("data-path");
+    }
+  });
+
+  treeEl.addEventListener("click", function (e) {
+    const keyTarget = e.target.closest(".t-key");
+    const leafTarget = e.target.closest(".tree-leaf");
+    const pathEl = keyTarget || leafTarget;
+    if (pathEl) {
+      const p = pathEl.getAttribute("data-path");
+      if (p) {
+        if (keyTarget && keyTarget.closest("summary")) {
+          e.preventDefault();
+        }
+        activePathEl.textContent = p;
+        copyText(p, "Copied path: " + p);
+      }
+    }
+  });
+
+  // Topbar Actions
+  document.getElementById("btn-sample").addEventListener("click", function () {
+    inputEl.value = Core.getSampleJson();
+    queryInput.value = "";
+    renderAll();
+    showToast("Loaded sample JSON");
+  });
+
+  document.getElementById("btn-clear").addEventListener("click", function () {
+    inputEl.value = "";
+    queryInput.value = "";
+    renderAll();
+    inputEl.focus();
+  });
+
+  function setTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    btnTheme.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+    try { localStorage.setItem("json-format-theme", theme); } catch (e) {}
+  }
+
+  btnTheme.addEventListener("click", function () {
+    const cur = document.documentElement.getAttribute("data-theme") || "dark";
+    setTheme(cur === "dark" ? "light" : "dark");
+  });
+
+  // Load saved theme if present (default dark)
+  try {
+    const saved = localStorage.getItem("json-format-theme");
+    if (saved === "light" || saved === "dark") setTheme(saved);
+  } catch (e) {}
+
+  // File Upload & Drag-and-Drop
+  function loadFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      inputEl.value = String(reader.result || "");
+      renderAll();
+      showToast("Loaded " + file.name);
+    };
+    reader.readAsText(file);
+  }
+
+  document.getElementById("btn-upload").addEventListener("click", function () {
+    fileInput.click();
+  });
+
+  fileInput.addEventListener("change", function () {
+    if (fileInput.files && fileInput.files[0]) {
+      loadFile(fileInput.files[0]);
+      fileInput.value = "";
+    }
+  });
+
+  let dragDepth = 0;
+  window.addEventListener("dragenter", function (e) {
+    e.preventDefault();
+    dragDepth++;
+    dropOverlay.classList.add("active");
+  });
+  window.addEventListener("dragover", function (e) {
+    e.preventDefault();
+  });
+  window.addEventListener("dragleave", function () {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropOverlay.classList.remove("active");
+  });
+  window.addEventListener("drop", function (e) {
+    e.preventDefault();
+    dragDepth = 0;
+    dropOverlay.classList.remove("active");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      loadFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Boot with rich sample JSON
+  inputEl.value = Core.getSampleJson();
+  inputEl.setSelectionRange(0, 0);
+  renderAll();
+})();
 </script>
 </body>
 </html>
